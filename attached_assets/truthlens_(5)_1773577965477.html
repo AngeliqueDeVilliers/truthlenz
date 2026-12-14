@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TruthLens — Decode Any Message</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, sans-serif;
+    background: #0a0a0f;
+    color: #f0efe9;
+    min-height: 100vh;
+    padding: 3rem 1.5rem 6rem;
+  }
+  body::before {
+    content: "";
+    position: fixed; top: 0; right: 0;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle at 80% 20%, rgba(100,50,15,0.22) 0%, transparent 65%);
+    pointer-events: none; z-index: 0;
+  }
+
+  .page { max-width: 780px; margin: 0 auto; position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
+
+  /* Logo */
+  .logo-pill { display: inline-flex; align-items: center; gap: 10px; background: #14141e; border: 1px solid #2a2a3a; border-radius: 14px; padding: 10px 20px; margin-bottom: 1.5rem; }
+  .logo-name { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+  .logo-name span { color: #7c6ff7; }
+  .logo-icon svg { width: 26px; height: 26px; }
+  .tagline { font-size: 17px; color: #8888a0; margin-bottom: 2rem; text-align: center; }
+  .tagline em { font-style: italic; color: #b0a8ff; }
+
+  /* Usage */
+  .usage-row { display: flex; align-items: center; gap: 8px; margin-bottom: 1.75rem; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #6c63ff; }
+  .dot.used { background: #252535; }
+  .usage-label { font-size: 13px; color: #555570; }
+
+  /* Input card */
+  .main-card { width: 100%; background: #12121c; border: 1px solid #1e1e2e; border-radius: 20px; padding: 2rem; }
+  .field-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em; color: #44445a; margin-bottom: 10px; }
+  textarea { width: 100%; background: #0a0a12; border: 1px solid #1e1e2e; border-radius: 12px; padding: 16px; font-size: 16px; font-family: inherit; color: #f0efe9; resize: none; line-height: 1.6; outline: none; min-height: 130px; transition: border-color 0.2s; margin-bottom: 1.75rem; }
+  textarea:focus { border-color: #6c63ff; }
+  textarea::placeholder { color: #2e2e44; }
+  .ctx-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1.75rem; }
+  .ctx-btn { font-size: 14px; padding: 8px 16px; border-radius: 20px; border: 1px solid #252535; background: #14141e; color: #606080; cursor: pointer; transition: all 0.15s; font-family: inherit; }
+  .ctx-btn:hover { border-color: #6c63ff; color: #a09af7; }
+  .ctx-btn.active { background: #6c63ff; color: white; border-color: #6c63ff; }
+  .analyze-btn { width: 100%; padding: 16px; background: #6c63ff; color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; transition: background 0.15s; display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .analyze-btn:hover:not(:disabled) { background: #5a52e0; }
+  .analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; }
+  .analyze-btn.loading .spinner { display: block; }
+  .analyze-btn.loading .btn-txt { display: none; }
+  .analyze-btn.loading .btn-star { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-msg { margin-top: 12px; padding: 12px 16px; background: #1e0a0a; border: 1px solid #4a1818; border-radius: 10px; font-size: 14px; color: #f87171; display: none; }
+
+  /* Paywall */
+  .paywall { display: none; width: 100%; margin-top: 1.5rem; background: #12121c; border: 1px solid #3730a3; border-radius: 20px; padding: 2.5rem 2rem; text-align: center; }
+  .paywall.show { display: block; animation: fadeUp 0.4s ease both; }
+  .pw-emoji { font-size: 44px; margin-bottom: 1rem; display: block; }
+  .pw-title { font-size: 24px; font-weight: 800; color: #e0dfff; margin-bottom: 10px; }
+  .pw-desc { font-size: 15px; color: #606080; line-height: 1.65; margin-bottom: 1.75rem; }
+  .pw-price { font-size: 52px; font-weight: 800; color: #7c6ff7; line-height: 1; }
+  .pw-price-note { font-size: 14px; color: #404060; margin: 6px 0 1.75rem; }
+  .pw-pay-btn { display: block; width: 100%; padding: 16px; background: #6c63ff; color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit; text-decoration: none; transition: background 0.15s; margin-bottom: 10px; }
+  .pw-pay-btn:hover { background: #5a52e0; }
+  .pw-unlock-btn { width: 100%; padding: 14px; background: none; border: 1px solid #3730a3; color: #7c6ff7; border-radius: 12px; font-size: 15px; cursor: pointer; font-family: inherit; transition: background 0.15s; }
+  .pw-unlock-btn:hover { background: #1a1840; }
+  .pw-small { font-size: 12px; color: #363650; margin-top: 10px; }
+
+  /* ── Results ── */
+  .results { display: none; width: 100%; margin-top: 2rem; }
+  .results.show { display: block; }
+
+  /* Analysis Complete header */
+  .analysis-header { display: flex; align-items: center; gap: 12px; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #1e1e2e; }
+  .pulse-icon { color: #7c6ff7; font-size: 18px; }
+  .analysis-title { font-size: 22px; font-weight: 800; color: #ffffff; }
+
+  /* 2x2 icon metric cards */
+  .icon-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .icon-card { background: #12121c; border: 1px solid #1e1e2e; border-radius: 16px; padding: 1.25rem; display: flex; align-items: flex-start; gap: 14px; }
+  .icon-badge { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 18px; }
+  .icon-badge.purple { background: #1e1a3a; }
+  .icon-badge.orange { background: #2a1a0a; }
+  .icon-badge.violet { background: #1a1830; }
+  .icon-badge.red    { background: #2a0f0f; }
+  .icon-card-body {}
+  .icon-card-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: #505068; margin-bottom: 6px; }
+  .icon-card-value { font-size: 15px; font-weight: 500; color: #e0dfff; line-height: 1.55; }
+
+  /* Flirt + Bars row */
+  .split-row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; margin-bottom: 12px; }
+  .flirt-card { background: #12121c; border: 1px solid #1e1e2e; border-radius: 16px; padding: 1.5rem; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .flirt-heart { font-size: 28px; color: #e08040; margin-bottom: 8px; }
+  .flirt-sub-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: #505068; margin-bottom: 10px; line-height: 1.4; }
+  .flirt-big { font-size: 52px; font-weight: 800; color: #e08040; line-height: 1; margin-bottom: 12px; }
+  .flirt-big span { font-size: 28px; }
+  .flirt-bar-track { width: 100%; height: 6px; background: #0a0a14; border-radius: 3px; overflow: hidden; margin-bottom: 10px; }
+  .flirt-bar-fill { height: 100%; border-radius: 3px; width: 0; background: linear-gradient(90deg, #6c63ff, #e08040); transition: width 1.2s cubic-bezier(0.4,0,0.2,1) 0.2s; }
+  .flirt-note { font-size: 13px; color: #606080; line-height: 1.5; font-style: italic; }
+
+  .signals-card { background: #12121c; border: 1px solid #1e1e2e; border-radius: 16px; padding: 1.5rem; }
+  .signals-header { display: flex; align-items: center; gap: 8px; margin-bottom: 1.25rem; }
+  .signals-title { font-size: 16px; font-weight: 700; color: #ffffff; }
+  .bar-item { margin-bottom: 14px; }
+  .bar-item:last-child { margin-bottom: 0; }
+  .bar-top { display: flex; justify-content: space-between; margin-bottom: 7px; }
+  .bar-name { font-size: 14px; font-weight: 500; color: #c0c0d8; }
+  .bar-num { font-size: 14px; font-weight: 500; color: #c0c0d8; }
+  .bar-bg { height: 5px; background: #0a0a14; border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; width: 0; background: #6c63ff; transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+
+  /* Insights 3-col */
+  .insights-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .insight-card { background: #12121c; border: 1px solid #1e1e2e; border-radius: 16px; padding: 1.25rem; }
+  .insight-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .insight-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .insight-tag { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: #505068; }
+  .insight-body { font-size: 14px; color: #a0a0b8; line-height: 1.65; }
+
+  /* Verdict */
+  .verdict-card { width: 100%; background: #0e0e22; border: 1px solid #2a2860; border-radius: 20px; padding: 2rem; margin-bottom: 12px; position: relative; overflow: hidden; }
+  .verdict-card::after { content: ""; position: absolute; right: -40px; top: 50%; transform: translateY(-50%); width: 200px; height: 200px; border-radius: 50%; border: 30px solid rgba(108,99,255,0.06); pointer-events: none; }
+  .verdict-card::before { content: ""; position: absolute; right: 60px; top: 30%; width: 100px; height: 100px; border-radius: 50%; border: 20px solid rgba(108,99,255,0.04); pointer-events: none; }
+  .verdict-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: #6c63ff; margin-bottom: 14px; }
+  .verdict-text { font-size: 20px; font-weight: 700; color: #ffffff; line-height: 1.6; }
+
+  .again-btn { display: inline-block; margin-top: 1.5rem; font-size: 14px; color: #6c63ff; background: none; border: none; cursor: pointer; padding: 0; font-family: inherit; }
+  .again-btn:hover { text-decoration: underline; }
+
+  @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
+  @media (max-width: 600px) {
+    .icon-grid { grid-template-columns: 1fr; }
+    .split-row { grid-template-columns: 1fr; }
+    .insights-row { grid-template-columns: 1fr; }
+    .verdict-text { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="logo-pill">
+    <div class="logo-icon">
+      <svg viewBox="0 0 26 26" fill="none">
+        <circle cx="13" cy="13" r="10" stroke="#7c6ff7" stroke-width="2"/>
+        <circle cx="13" cy="13" r="4" fill="#7c6ff7"/>
+        <circle cx="13" cy="13" r="1.5" fill="white"/>
+        <line x1="13" y1="3" x2="13" y2="1" stroke="#7c6ff7" stroke-width="2" stroke-linecap="round"/>
+        <line x1="13" y1="25" x2="13" y2="23" stroke="#7c6ff7" stroke-width="2" stroke-linecap="round"/>
+        <line x1="3" y1="13" x2="1" y2="13" stroke="#7c6ff7" stroke-width="2" stroke-linecap="round"/>
+        <line x1="25" y1="13" x2="23" y2="13" stroke="#7c6ff7" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="logo-name">Truth<span>Lens</span></div>
+  </div>
+
+  <p class="tagline">Paste any message. Find out what it <em>really</em> means.</p>
+
+  <div class="usage-row">
+    <div id="usageDots" style="display:flex;gap:5px;"></div>
+    <span class="usage-label" id="usageLabel">Loading...</span>
+  </div>
+
+  <div class="main-card">
+    <div class="field-label">1. The Message</div>
+    <textarea id="msg" placeholder="Paste the message here...&#10;&#10;e.g. &quot;Hmm interesting… we'll see.&quot;"></textarea>
+    <div class="field-label">2. The Context (Optional)</div>
+    <div class="ctx-row">
+      <button class="ctx-btn" data-ctx="romantic">Romantic interest</button>
+      <button class="ctx-btn" data-ctx="workplace">Workplace/boss</button>
+      <button class="ctx-btn" data-ctx="friend">Friend</button>
+      <button class="ctx-btn" data-ctx="family">Family</button>
+      <button class="ctx-btn" data-ctx="stranger">Stranger</button>
+    </div>
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">
+      <div class="spinner"></div>
+      <span class="btn-star">✦</span>
+      <span class="btn-txt">Analyze Message</span>
+    </button>
+    <div class="error-msg" id="errorBox"></div>
+  </div>
+
+  <!-- Paywall -->
+  <div class="paywall" id="paywall">
+    <span class="pw-emoji">🔍</span>
+    <div class="pw-title">You've used your 5 free analyses</div>
+    <div class="pw-desc">Keep decoding messages, conversations, and hidden intentions with 50 more analyses — yours forever.</div>
+    <div class="pw-price">$5</div>
+    <div class="pw-price-note">one-time · 50 analyses · never expires</div>
+    <a class="pw-pay-btn" href="https://buy.stripe.com/test_8x29ASalygiDbGP7Qq5kk00" target="_blank">✦ Get 50 analyses — $5</a>
+    <button class="pw-unlock-btn" onclick="checkPayment()">I've paid — unlock my analyses</button>
+    <div class="pw-small">Complete payment on Stripe, then click above to unlock</div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+
+    <div class="analysis-header">
+      <span class="pulse-icon">〜</span>
+      <span class="analysis-title">Analysis Complete</span>
+    </div>
+
+    <!-- 2x2 icon cards -->
+    <div class="icon-grid" id="iconGrid"></div>
+
+    <!-- Flirt + Bars -->
+    <div class="split-row">
+      <div class="flirt-card">
+        <div class="flirt-heart">♡</div>
+        <div class="flirt-sub-label">Attraction / Flirt<br>Probability</div>
+        <div class="flirt-big" id="flirtBig">—<span>%</span></div>
+        <div class="flirt-bar-track"><div class="flirt-bar-fill" id="flirtBar"></div></div>
+        <div class="flirt-note" id="flirtNote"></div>
+      </div>
+      <div class="signals-card">
+        <div class="signals-header">
+          <span style="color:#7c6ff7;font-size:14px;">〜</span>
+          <span class="signals-title">Emotional Signals</span>
+        </div>
+        <div id="barsBox"></div>
+      </div>
+    </div>
+
+    <!-- 3-col insights -->
+    <div class="insights-row" id="insightsRow"></div>
+
+    <!-- Verdict -->
+    <div class="verdict-card">
+      <div class="verdict-label">The Bottom Line</div>
+      <div class="verdict-text" id="verdictText"></div>
+    </div>
+
+    <button class="again-btn" onclick="resetApp()">↺ Analyze another message</button>
+  </div>
+
+</div>
+<script>
+  const GEMINI_KEY   = "REDACTED_GEMINI_API_KEY"
+  const SUPABASE_URL = "REDACTED_SUPABASE_URL"
+  const SUPABASE_KEY = "REDACTED_SUPABASE_ANON_KEY"
+  const FREE_LIMIT = 5
+  const PAID_CREDITS = 50
+  let selectedCtx = null
+  let userId = null
+
+  function getUserId() {
+    let id = localStorage.getItem("tl_uid")
+    if (!id) { id = "u_" + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("tl_uid", id) }
+    return id
+  }
+  async function dbGet(id) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/usage?id=eq.${encodeURIComponent(id)}&select=*`, { headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY } })
+    const rows = await res.json(); return rows[0] || null
+  }
+  async function dbUpsert(id, count, credits) {
+    await fetch(`${SUPABASE_URL}/rest/v1/usage`, { method: "POST", headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" }, body: JSON.stringify({ id, count, credits, updated_at: new Date().toISOString() }) })
+  }
+  async function getUsage() { const row = await dbGet(userId); return row || { count: 0, credits: 0 } }
+
+  function renderDots(used, credits) {
+    const dotsEl = document.getElementById("usageDots")
+    const label  = document.getElementById("usageLabel")
+    dotsEl.innerHTML = ""
+    for (let i = 0; i < FREE_LIMIT; i++) { const d = document.createElement("div"); d.className = "dot" + (i < used && credits === 0 ? " used" : ""); dotsEl.appendChild(d) }
+    if (credits > 0) label.textContent = `${credits} paid analyses remaining`
+    else { const left = Math.max(0, FREE_LIMIT - used); label.textContent = left > 0 ? `${left} free ${left === 1 ? "analysis" : "analyses"} left` : "Free limit reached" }
+  }
+
+  async function init() { userId = getUserId(); const { count, credits } = await getUsage(); renderDots(count, credits) }
+
+  document.querySelectorAll(".ctx-btn").forEach(btn => btn.addEventListener("click", () => {
+    const same = selectedCtx === btn.dataset.ctx
+    document.querySelectorAll(".ctx-btn").forEach(b => b.classList.remove("active"))
+    selectedCtx = same ? null : btn.dataset.ctx
+    if (!same) btn.classList.add("active")
+  }))
+
+  async function analyze() {
+    const msg = document.getElementById("msg").value.trim()
+    if (!msg) { document.getElementById("msg").focus(); return }
+    const { count, credits } = await getUsage()
+    if (credits === 0 && count >= FREE_LIMIT) { document.getElementById("paywall").classList.add("show"); document.getElementById("paywall").scrollIntoView({ behavior: "smooth" }); return }
+
+    const btn = document.getElementById("analyzeBtn")
+    btn.classList.add("loading"); btn.disabled = true
+    hideError()
+    document.getElementById("results").classList.remove("show")
+    document.getElementById("paywall").classList.remove("show")
+
+    const ctxMap = { romantic: "a romantic or potential romantic interest", workplace: "a workplace context — boss, colleague, or client", friend: "a friendship context", family: "a family member", stranger: "someone they just met or barely know" }
+    const ctxNote = selectedCtx ? `Context: the sender is ${ctxMap[selectedCtx]}.` : "No context — infer from the message."
+
+    const prompt = `You are TruthLens, a psychological message decoder. Be specific and confident.
+
+Message: "${msg}"
+${ctxNote}
+
+Return ONLY valid JSON, no markdown:
+{
+  "intent": "1-2 sentences on what sender truly wants",
+  "powerDynamic": "1-2 sentences on the power balance",
+  "tone": "3-5 word overt tone label",
+  "manipulation": "none or low or moderate or high",
+  "flirtProbability": <0-100 integer>,
+  "flirtNote": "1 sentence on the flirt score in quotes starting with a quote mark",
+  "signals": [
+    {"name":"Confidence","pct":<0-100>},
+    {"name":"Warmth","pct":<0-100>},
+    {"name":"Defensiveness","pct":<0-100>},
+    {"name":"Ambiguity","pct":<0-100>}
+  ],
+  "insights": [
+    {"tag":"Emotional Tone","color":"#7c6ff7","text":"2-3 sentences on the emotional register"},
+    {"tag":"Power Dynamic","color":"#34d399","text":"2-3 sentences on control and influence"},
+    {"tag":"Hidden Subtext","color":"#fb923c","text":"2-3 sentences on what's not being said"}
+  ],
+  "verdict": "3-4 punchy sentences — the full bottom line on what this message means and what the reader should understand"
+}`
+
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.7, maxOutputTokens: 1200 } })
+      })
+      const data = await res.json()
+      if (!res.ok) { showError(data?.error?.message || "API error."); return }
+      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || ""
+      const result = JSON.parse(raw.replace(/```json|```/g, "").trim())
+
+      if (credits > 0) { await dbUpsert(userId, count, credits - 1); renderDots(count, credits - 1) }
+      else { await dbUpsert(userId, count + 1, 0); renderDots(count + 1, 0) }
+
+      renderResults(result)
+    } catch(e) {
+      showError("Something went wrong. Please try again.")
+    } finally {
+      btn.classList.remove("loading"); btn.disabled = false
+    }
+  }
+
+  async function checkPayment() {
+    const ok = confirm("Did you complete the $5 payment on Stripe?\n\nClick OK to unlock your 50 analyses.")
+    if (ok) {
+      const { count } = await getUsage()
+      await dbUpsert(userId, count, PAID_CREDITS)
+      renderDots(count, PAID_CREDITS)
+      document.getElementById("paywall").classList.remove("show")
+      alert("Unlocked! You now have 50 analyses. Enjoy TruthLens!")
+    }
+  }
+
+  function renderResults(d) {
+    const manipColor = { none:"#34d399", low:"#fbbf24", moderate:"#fb923c", high:"#f87171" }
+
+    // 2x2 icon cards
+    document.getElementById("iconGrid").innerHTML = `
+      <div class="icon-card">
+        <div class="icon-badge purple"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="11" r="8" stroke="#7c6ff7" stroke-width="1.8"/><circle cx="11" cy="11" r="3" fill="#7c6ff7"/><circle cx="11" cy="11" r="1" fill="white"/></svg></div>
+        <div class="icon-card-body"><div class="icon-card-label">True Intent</div><div class="icon-card-value">${d.intent}</div></div>
+      </div>
+      <div class="icon-card">
+        <div class="icon-badge orange"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 3L13.5 8.5H19L14.5 12L16.5 18L11 14.5L5.5 18L7.5 12L3 8.5H8.5L11 3Z" stroke="#e08040" stroke-width="1.8" stroke-linejoin="round"/></svg></div>
+        <div class="icon-card-body"><div class="icon-card-label">Power Dynamic</div><div class="icon-card-value">${d.powerDynamic}</div></div>
+      </div>
+      <div class="icon-card">
+        <div class="icon-badge violet"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M4 11C4 11 6 6 11 6C16 6 18 11 18 11C18 11 16 16 11 16C6 16 4 11 4 11Z" stroke="#9c8fff" stroke-width="1.8"/><circle cx="11" cy="11" r="2.5" fill="#9c8fff"/></svg></div>
+        <div class="icon-card-body"><div class="icon-card-label">Overt Tone</div><div class="icon-card-value">${d.tone}</div></div>
+      </div>
+      <div class="icon-card">
+        <div class="icon-badge red"><svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 4L18 18H4L11 4Z" stroke="#f87171" stroke-width="1.8" stroke-linejoin="round"/><line x1="11" y1="10" x2="11" y2="14" stroke="#f87171" stroke-width="1.8" stroke-linecap="round"/><circle cx="11" cy="16.5" r="0.8" fill="#f87171"/></svg></div>
+        <div class="icon-card-body"><div class="icon-card-label">Manipulation Level</div><div class="icon-card-value" style="color:${manipColor[d.manipulation]||'#aaa'}">${d.manipulation}</div></div>
+      </div>`
+
+    // Flirt
+    const fp = Math.round(d.flirtProbability)
+    document.getElementById("flirtBig").innerHTML = `${fp}<span>%</span>`
+    document.getElementById("flirtNote").textContent = d.flirtNote
+
+    // Bars
+    document.getElementById("barsBox").innerHTML = d.signals.map(s => `
+      <div class="bar-item">
+        <div class="bar-top"><span class="bar-name">${s.name}</span><span class="bar-num">${s.pct}%</span></div>
+        <div class="bar-bg"><div class="bar-fill" data-pct="${s.pct}"></div></div>
+      </div>`).join("")
+
+    // Insights 3-col
+    document.getElementById("insightsRow").innerHTML = d.insights.map(ins => `
+      <div class="insight-card">
+        <div class="insight-top"><div class="insight-dot" style="background:${ins.color}"></div><span class="insight-tag">${ins.tag}</span></div>
+        <div class="insight-body">${ins.text}</div>
+      </div>`).join("")
+
+    // Verdict
+    document.getElementById("verdictText").textContent = d.verdict
+
+    document.getElementById("results").classList.add("show")
+    window.scrollTo({ top: document.getElementById("results").offsetTop - 20, behavior: "smooth" })
+
+    setTimeout(() => {
+      document.querySelectorAll(".bar-fill[data-pct]").forEach((el, i) => setTimeout(() => { el.style.width = el.dataset.pct + "%" }, i * 80))
+      document.getElementById("flirtBar").style.width = fp + "%"
+    }, 200)
+  }
+
+  function resetApp() {
+    document.getElementById("results").classList.remove("show")
+    document.getElementById("msg").value = ""
+    document.querySelectorAll(".ctx-btn").forEach(b => b.classList.remove("active"))
+    selectedCtx = null
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  function showError(m) { const e = document.getElementById("errorBox"); e.textContent = m; e.style.display = "block" }
+  function hideError() { document.getElementById("errorBox").style.display = "none" }
+
+  init()
+</script>
+</body>
+</html>
