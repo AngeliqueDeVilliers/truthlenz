@@ -1,0 +1,15 @@
+packages:
+  "framer-motion": "For stunning animated reveals and staggering elements in the results section"
+  "clsx": "For conditional class merging"
+  "tailwind-merge": "For merging Tailwind classes safely in reusable components"
+  "lucide-react": "For beautiful consistent iconography"
+
+images:
+  - path: "artifacts/truthlens/public/images/mystic-bg.png"
+    description: "Abstract deep dark background with subtle glowing indigo and vibrant orange ethereal light leaks, minimalistic, sleek, mysterious, high contrast"
+    aspect_ratio: "16:9"
+
+notes:
+  - "Using dark mode by default globally via index.css"
+  - "Relying on @workspace/api-client-react for useAnalyzeMessage hook"
+  - "No routing required other than the root page"
