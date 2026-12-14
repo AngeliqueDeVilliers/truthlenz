@@ -1,0 +1,214 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: analyze
+    description: Message analysis operations
+  - name: usage
+    description: Usage tracking operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /analyze:
+    post:
+      operationId: analyzeMessage
+      tags: [analyze]
+      summary: Analyze a message for psychological signals
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeMessageBody"
+      responses:
+        "200":
+          description: Analysis result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisResult"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Limit reached
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /usage/{userId}:
+    get:
+      operationId: getUsage
+      tags: [usage]
+      summary: Get usage stats for a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Usage record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageRecord"
+    post:
+      operationId: upsertUsage
+      tags: [usage]
+      summary: Upsert usage record (for unlocking paid credits)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertUsageBody"
+      responses:
+        "200":
+          description: Updated usage record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageRecord"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    AnalyzeMessageBody:
+      type: object
+      properties:
+        message:
+          type: string
+        context:
+          type: string
+          nullable: true
+        userId:
+          type: string
+          description: Client-generated user ID for usage tracking
+      required:
+        - message
+        - userId
+    SignalItem:
+      type: object
+      properties:
+        name:
+          type: string
+        pct:
+          type: integer
+      required:
+        - name
+        - pct
+    InsightItem:
+      type: object
+      properties:
+        tag:
+          type: string
+        color:
+          type: string
+        text:
+          type: string
+      required:
+        - tag
+        - color
+        - text
+    AnalysisResult:
+      type: object
+      properties:
+        tone:
+          type: string
+        intent:
+          type: string
+        powerDynamic:
+          type: string
+        manipulation:
+          type: string
+        flirtProbability:
+          type: integer
+        flirtNote:
+          type: string
+        signals:
+          type: array
+          items:
+            $ref: "#/components/schemas/SignalItem"
+        insights:
+          type: array
+          items:
+            $ref: "#/components/schemas/InsightItem"
+        verdict:
+          type: string
+      required:
+        - tone
+        - intent
+        - powerDynamic
+        - manipulation
+        - flirtProbability
+        - flirtNote
+        - signals
+        - insights
+        - verdict
+    UsageRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        count:
+          type: integer
+        credits:
+          type: integer
+      required:
+        - id
+        - count
+        - credits
+    UpsertUsageBody:
+      type: object
+      properties:
+        credits:
+          type: integer
+      required:
+        - credits
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
